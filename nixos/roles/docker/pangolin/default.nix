@@ -163,7 +163,7 @@ in
           memswap_limit = "512m";
         };
       pangolin.service = {
-        image = "docker.io/fosrl/pangolin:ee-1.27.1";
+        image = "docker.io/fosrl/pangolin:ee-1.27.2";
         container_name = "pangolin";
         restart = "unless-stopped";
         # Caps V8's heap under the 512m container limit, leaving ~160m for what
@@ -252,7 +252,7 @@ in
         reserve = "96m";
       };
       traefik.service = {
-        image = "docker.io/traefik:v3.7";
+        image = "docker.io/traefik:v3.8";
         container_name = "traefik";
         restart = "unless-stopped";
         network_mode = "service:gerbil";
