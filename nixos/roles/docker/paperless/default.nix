@@ -79,7 +79,7 @@ in
     virtualisation.arion.projects.paperless.settings = {
       services = {
         broker.service = {
-          image = "docker.io/valkey/valkey:9.2.0-alpine";
+          image = "docker.io/valkey/valkey:9.2.1-alpine";
           container_name = "paperless-valkey";
           restart = "unless-stopped";
           # Holds the celery queue and channel layer, which rebuild themselves:
