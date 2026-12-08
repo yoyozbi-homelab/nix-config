@@ -40,6 +40,7 @@ _: {
 
         cloudjumper = {
           HostName = "2001:1600:10:101::824";
+          ProxyJump = "tiny1";
           User = "nix";
           IdentityFile = "/home/yohan/.ssh/id_github";
         };
