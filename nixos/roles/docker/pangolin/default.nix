@@ -123,6 +123,20 @@ in
     copytruncate = true;
   };
 
+  # `compose up` gives up when a dependency is unhealthy, leaving the services
+  # that wait on it created but never started (docker's restart policy only
+  # covers containers that have run). On 2026-12-07 a docker restart during a
+  # deploy put crowdsec in a crash loop (CAPI unreachable over the IPv4 relay)
+  # and traefik stayed down for ~19h. Retry the whole stack until it comes up;
+  # no start limit, so a long outage doesn't make systemd stop trying.
+  systemd.services.arion-pangolin = {
+    serviceConfig = {
+      Restart = "on-failure";
+      RestartSec = "60s";
+    };
+    unitConfig.StartLimitIntervalSec = 0;
+  };
+
   virtualisation.arion.projects.pangolin.settings = {
     # Every service joins compose's `default` network (named after the
     # project, so also "pangolin"); a separate networks.pangolin entry is never
