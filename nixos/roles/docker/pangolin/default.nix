@@ -179,7 +179,7 @@ in
       pangolin.service = {
         image = "docker.io/fosrl/pangolin:ee-1.28.3";
         container_name = "pangolin";
-        restart = "unless-stopped";
+        restart = "always";
         # Caps V8's heap under the 512m container limit, leaving ~160m for what
         # lives outside it (code, buffers, source maps; ~80-100m at startup),
         # so a leak ends in a clean heap-OOM abort and restart rather than a
@@ -217,7 +217,7 @@ in
       gerbil.service = {
         image = "docker.io/fosrl/gerbil:1.6.1";
         container_name = "gerbil";
-        restart = "unless-stopped";
+        restart = "always";
         depends_on = {
           pangolin = {
             condition = "service_healthy";
@@ -268,7 +268,7 @@ in
       traefik.service = {
         image = "docker.io/traefik:v3.8";
         container_name = "traefik";
-        restart = "unless-stopped";
+        restart = "always";
         network_mode = "service:gerbil";
         depends_on = {
           gerbil = {
