@@ -66,7 +66,7 @@ in
 
     virtualisation.arion.projects.newt.settings = {
       services.newt.service = {
-        image = "docker.io/fosrl/newt:1.21.0";
+        image = "docker.io/fosrl/newt:1.22.2";
         container_name = "newt";
         restart = "unless-stopped";
         volumes = [

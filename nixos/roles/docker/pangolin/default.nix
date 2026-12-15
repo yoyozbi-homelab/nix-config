@@ -177,7 +177,7 @@ in
           memswap_limit = "512m";
         };
       pangolin.service = {
-        image = "docker.io/fosrl/pangolin:ee-1.27.2";
+        image = "docker.io/fosrl/pangolin:ee-1.28.3";
         container_name = "pangolin";
         restart = "unless-stopped";
         # Caps V8's heap under the 512m container limit, leaving ~160m for what
@@ -215,7 +215,7 @@ in
         reserve = "48m";
       };
       gerbil.service = {
-        image = "docker.io/fosrl/gerbil:1.6.0";
+        image = "docker.io/fosrl/gerbil:1.6.1";
         container_name = "gerbil";
         restart = "unless-stopped";
         depends_on = {
