@@ -134,11 +134,11 @@ let
     backup-rp = backupPush "rp (paperless, duplicity)" "kuma-push-token-rp-backup";
     backup-cnpg = backupPush "ocr1 Postgres dump" "kuma-push-token-cnpg-backup";
     backup-supersync = backupPush "ocr1 Supersync data" "kuma-push-token-supersync-backup";
-    # cloudjumper pushes every minute (yoyozbi.ipv4Relay.egressPush): down
-    # when it can't reach the IPv4 internet through tiny1, missed when it
-    # can't push at all.
+    # cloudjumper pushes every minute (yoyozbi.dns64.egressPush): down when
+    # it can't reach the IPv4 internet through nat64.net, missed when it can't
+    # push at all.
     relay-egress = {
-      name = "IPv4 egress (cloudjumper via tiny1)";
+      name = "IPv4 egress (cloudjumper via NAT64)";
       tokenSecret = "kuma-push-token-relay-egress";
       parent = "relay";
       interval = 120;

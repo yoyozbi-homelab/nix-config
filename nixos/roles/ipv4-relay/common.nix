@@ -3,10 +3,12 @@
 # `ipv4-relay/server` and `ipv4-relay/client` roles; not a role by itself.
 #
 #   IPv4 client -> server public IPv4 -> nft DNAT (no SNAT) -> WireGuard over
-#   IPv6 -> client. The client's IPv4 default route points into the tunnel, so
-#   replies return the same way and the server's conntrack reverses the DNAT:
-#   the client sees real source IPs (crowdsec bans by IP). The server also
-#   masquerades the client's own IPv4 egress (GitHub has no IPv6).
+#   IPv6 -> client. The client routes replies to those connections (and nothing
+#   else) back into the tunnel, where the server's conntrack reverses the DNAT:
+#   the client sees real source IPs (crowdsec bans by IP).
+#
+# Inbound only: the client's own IPv4 egress does not use the tunnel, see the
+# `dns64` role.
 #
 # Design and cutover runbook: https://github.com/yoyozbi-homelab/infra (PLAN.md)
 { lib, ... }:
@@ -51,6 +53,17 @@
       default = 30;
     };
 
+    replyMark = mkOption {
+      type = types.int;
+      default = 51830;
+      description = "Client: conntrack/firewall mark of connections that came in through the tunnel.";
+    };
+    replyTable = mkOption {
+      type = types.int;
+      default = 51830;
+      description = "Client: routing table that sends those connections' replies into the tunnel.";
+    };
+
     # Public halves of the `wg-relay-key` sops secrets of each host:
     #   sops decrypt --extract '["wg-relay-key"]' hosts/<host>/<host>-sec.yml | wg pubkey
     serverPublicKey = mkOption {
@@ -84,37 +97,8 @@
       type = types.bool;
       default = false;
       description = ''
-        Server: install the DNAT/masquerade rules. Off while the server still
+        Server: install the DNAT rules. Off while the server still
         serves these ports itself (before the Pangolin cutover).
-      '';
-    };
-    egressPush = {
-      enable = mkOption {
-        type = types.bool;
-        default = false;
-        description = ''
-          Client: every minute, check IPv4 egress through the tunnel and report
-          it to an Uptime Kuma push monitor. Needs the sops secret
-          `kuma-push-token-relay-egress` (the monitor's push token).
-        '';
-      };
-      kumaUrl = mkOption {
-        type = types.str;
-        default = "https://status.yohanzbinden.ch";
-        description = "Uptime Kuma base URL; reached over IPv6 if IPv4 is down.";
-      };
-      target = mkOption {
-        type = types.str;
-        default = "https://github.com";
-        description = "IPv4-only URL that must be reachable through the tunnel.";
-      };
-    };
-    defaultRoute = mkOption {
-      type = types.bool;
-      default = false;
-      description = ''
-        Client: route all IPv4 through the tunnel. Turn on together with the
-        server's forward.enable; before that the server drops forwarded traffic.
       '';
     };
   };

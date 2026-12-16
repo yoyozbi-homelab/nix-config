@@ -30,11 +30,7 @@
     domain = "";
     # The OpenStack security group is the firewall, as on the OCI hosts.
     firewall.enable = lib.mkForce false;
-    # Infomaniak resolvers, in case DHCPv6 does not hand them out.
-    nameservers = [
-      "2001:1600:0:aaaa::53:5"
-      "2001:1600:0:aaaa::53:6"
-    ];
+    # nameservers: set by the dns64 role.
   };
 
   systemd.network = {
@@ -47,7 +43,13 @@
         LinkLocalAddressing = "ipv6";
       };
       # Don't wait for the RA's M flag to decide; the subnet is stateful.
-      dhcpV6Config.WithoutRA = "solicit";
+      dhcpV6Config = {
+        WithoutRA = "solicit";
+        # Infomaniak's resolvers don't do DNS64; mixing them in would make
+        # IPv4-only names unreachable at random.
+        UseDNS = false;
+      };
+      ipv6AcceptRAConfig.UseDNS = false;
       linkConfig.RequiredForOnline = "routable";
     };
   };
@@ -61,11 +63,11 @@
   };
 
   # IPv6 clients reach Pangolin directly; IPv4 clients come in through tiny1
-  # (DNAT, real source address kept) and all IPv4 egress leaves through it.
+  # (DNAT, real source address kept). IPv4 egress goes through public NAT64
+  # gateways instead (role dns64).
   yoyozbi.pangolin.ipv6Subnet = "fd31:7a6e:9f00::/64";
-  yoyozbi.ipv4Relay.defaultRoute = true;
-  # Push monitor "IPv4 egress (cloudjumper via tiny1)" in hosts/tiny2/services.nix.
-  yoyozbi.ipv4Relay.egressPush.enable = true;
+  # Push monitor "IPv4 egress (cloudjumper via NAT64)" in hosts/tiny2/services.nix.
+  yoyozbi.dns64.egressPush.enable = true;
 
   sops = {
     defaultSopsFile = ./cloudjumper-sec.yml;

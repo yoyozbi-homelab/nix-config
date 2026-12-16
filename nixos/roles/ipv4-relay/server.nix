@@ -31,13 +31,6 @@ let
         ip daddr ${publicAddr} udp dport { ${ports cfg.forwardUdp} } dnat to ${cfg.clientAddr}
       }
 
-      chain postrouting {
-        type nat hook postrouting priority srcnat; policy accept;
-        # The client's own IPv4 egress. Replies to DNAT'd flows are not
-        # touched: NAT rules only see the first packet of a connection.
-        ip saddr ${cfg.clientAddr} oifname != "${cfg.interface}" masquerade
-      }
-
       chain forward {
         type filter hook forward priority mangle; policy accept;
         # Fit TCP into the tunnel MTU in both directions (SYN and SYN-ACK
@@ -86,7 +79,7 @@ in
   ];
 
   systemd.services.ipv4-relay-nat = lib.mkIf cfg.forward.enable {
-    description = "IPv4 relay: DNAT to ${cfg.client} and masquerade its egress";
+    description = "IPv4 relay: DNAT to ${cfg.client}";
     wantedBy = [ "multi-user.target" ];
     before = [ "network-pre.target" ];
     wants = [ "network-pre.target" ];

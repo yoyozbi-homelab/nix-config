@@ -3,7 +3,8 @@ username = "nix"
 
 # Infomaniak Public Cloud (dc3-a), IPv6-only on ext-v6only1. Provisioned and
 # installed by ../infra (OpenTofu + nixos-anywhere); updates via cachix-deploy.
-# Runs Pangolin; tiny1 relays IPv4 to it (see nixos/roles/ipv4-relay).
+# Runs Pangolin; tiny1 relays inbound IPv4 to it (see
+# nixos/roles/ipv4-relay), its own IPv4 egress uses public NAT64 (role dns64).
 #
 # No boot-grub: that role is EFI-only (device = "nodev"), this host needs
 # BIOS+EFI grub, configured in hardware.nix. No networkmanager: networking is
@@ -14,6 +15,7 @@ roles = [
   "docker",
   "docker/pangolin",
   "ipv4-relay/client",
+  "dns64",
 ]
 
 [network]
