@@ -11,23 +11,24 @@ let
   cfg = config.yoyozbi.ipv4Relay;
   server = config.networking.yoyozbi.hosts.${cfg.server};
 
-  # Pushes down with the curl error rather than staying silent, so Kuma shows
-  # why; a push that never arrives (host down) alerts as a missed push.
-  egressCheck = pkgs.writeShellApplication {
-    name = "ipv4-relay-egress-check";
-    runtimeInputs = [ pkgs.curl ];
-    text = ''
-      if out=$(curl -4 -sS -o /dev/null -m 15 -w '%{http_code}' ${lib.escapeShellArg cfg.egressPush.target} 2>&1); then
-        status=up msg="IPv4 egress via ${cfg.server}: HTTP $out"
-      else
-        status=down msg="no IPv4 egress via ${cfg.server}: $out"
-      fi
-      token=$(<"$CREDENTIALS_DIRECTORY/token")
-      curl -fsS --retry 3 -o /dev/null -G \
-        --data-urlencode "status=$status" --data-urlencode "msg=$msg" \
-        ${lib.escapeShellArg cfg.egressPush.kumaUrl}/api/push/"$token"
-    '';
-  };
+  # Remember which connections came in through the tunnel, and send only their
+  # replies back into it. The mark is not put on packets arriving from the
+  # tunnel: those must be routed to the container, not through replyTable.
+  # Marking every packet rather than only new connections lets long-lived
+  # flows (WireGuard sites) recover when this is loaded under them.
+  # Own table, see server.nix for why not `networking.nftables`.
+  ruleset = pkgs.writeText "ipv4-relay-replies.nft" ''
+    table ip ipv4relay {}
+    delete table ip ipv4relay
+
+    table ip ipv4relay {
+      chain prerouting {
+        type filter hook prerouting priority mangle; policy accept;
+        iifname "${cfg.interface}" ct mark set ${toString cfg.replyMark} accept
+        ct mark ${toString cfg.replyMark} meta mark set ct mark
+      }
+    }
+  '';
 in
 {
   imports = [ ./common.nix ];
@@ -62,24 +63,16 @@ in
     restartUnits = [ "systemd-networkd.service" ];
   };
 
-  sops.secrets.kuma-push-token-relay-egress = lib.mkIf cfg.egressPush.enable { };
-
-  systemd.services.ipv4-relay-egress-check = lib.mkIf cfg.egressPush.enable {
-    description = "Report IPv4 egress through ${cfg.interface} to Uptime Kuma";
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
+  systemd.services.ipv4-relay-replies = {
+    description = "IPv4 relay: route replies to relayed clients through ${cfg.interface}";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "network-pre.target" ];
+    wants = [ "network-pre.target" ];
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = lib.getExe egressCheck;
-      DynamicUser = true;
-      LoadCredential = "token:${config.sops.secrets.kuma-push-token-relay-egress.path}";
-    };
-  };
-  systemd.timers.ipv4-relay-egress-check = lib.mkIf cfg.egressPush.enable {
-    wantedBy = [ "timers.target" ];
-    timerConfig = {
-      OnBootSec = "2min";
-      OnUnitActiveSec = "1min";
+      RemainAfterExit = true;
+      ExecStart = "${pkgs.nftables}/bin/nft -f ${ruleset}";
+      ExecStop = "${pkgs.nftables}/bin/nft delete table ip ipv4relay";
     };
   };
 
@@ -106,8 +99,27 @@ in
   systemd.network.networks."50-${cfg.interface}" = {
     matchConfig.Name = cfg.interface;
     address = [ "${cfg.clientAddr}/${toString cfg.prefixLength}" ];
-    networkConfig.LinkLocalAddressing = "no";
-    routes = lib.optional cfg.defaultRoute { Destination = "0.0.0.0/0"; };
+    networkConfig = {
+      LinkLocalAddressing = "no";
+      # Relayed packets have internet source addresses, which the main table
+      # has no route to; even the loose reverse path filter would drop them.
+      IPv4ReversePathFilter = "no";
+    };
+    # Deliberately no default route in the main table: without one, IPv4
+    # egress fails at once and programs use IPv6 (see the dns64 role).
+    routes = [
+      {
+        Destination = "0.0.0.0/0";
+        Table = cfg.replyTable;
+      }
+    ];
+    routingPolicyRules = [
+      {
+        Family = "ipv4";
+        FirewallMark = cfg.replyMark;
+        Table = cfg.replyTable;
+      }
+    ];
     # The host must come up (and stay deployable) even if the relay is down.
     linkConfig.RequiredForOnline = "no";
   };
