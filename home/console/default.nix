@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (pkgs.stdenv) isLinux;
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
 in
 {
   fonts = {
@@ -55,10 +55,10 @@ in
         eslint_d
         stylua
         ruff
-        php82Packages.php-codesniffer
-        php82Extensions.xdebug
+        php84Packages.php-codesniffer
+        php84Extensions.xdebug
         intelephense
-        php82Extensions.pcov
+        php84Extensions.pcov
         bun
         master.neovide
         lazygit

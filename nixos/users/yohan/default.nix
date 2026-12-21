@@ -39,7 +39,7 @@ let
     ]
     ++ lib.optionals (desktop != null && hostname == "laptop-nix") [
       # Productivity
-      superProductivity
+      super-productivity
       gnome-network-displays
       claude-code
 
@@ -51,10 +51,10 @@ let
       rustPackages.clippy
       rustfmt
       openssl.dev
-      jetbrains.rust-rover
+      rust-rover
 
       # Java
-      jdk24
+      jdk25
       #unstable.jetbrains.idea-ultimate
       #unstable.android-studio
       gradle
@@ -118,7 +118,7 @@ let
 
       unstable.argocd
       #cloudflared
-      zotero
+      # zotero  # 26.11: bundles insecure firefox-esr-140-bin
 
       # Games and co
       #discord
