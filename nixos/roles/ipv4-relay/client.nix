@@ -63,6 +63,13 @@ in
     restartUnits = [ "systemd-networkd.service" ];
   };
 
+  # Relayed packets have internet source addresses and the main table has no
+  # IPv4 default route, so even loose reverse path filtering drops them all.
+  # networkd's IPv4ReversePathFilter=no below did not take: the interface kept
+  # the rp_filter=2 that systemd's sysctl.d glob gave it at creation. A named
+  # key wins over that glob, and udev applies it whenever the link is created.
+  boot.kernel.sysctl."net.ipv4.conf.${cfg.interface}.rp_filter" = 0;
+
   systemd.services.ipv4-relay-replies = {
     description = "IPv4 relay: route replies to relayed clients through ${cfg.interface}";
     wantedBy = [ "multi-user.target" ];
