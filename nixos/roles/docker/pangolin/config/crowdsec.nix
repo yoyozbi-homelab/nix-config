@@ -45,8 +45,8 @@ in
   virtualisation.arion.projects.pangolin.settings.services.crowdsec.out.service = {
     cpus = "0.40";
     cpu_shares = 256;
-    mem_limit = "192m";
-    mem_reservation = "64m";
+    mem_limit = "768m";
+    mem_reservation = "192m";
     pids_limit = 256;
   };
 

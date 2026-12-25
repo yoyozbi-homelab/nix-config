@@ -16,12 +16,13 @@ let
   # arion's service submodule has no options for compose's resource keys, so
   # they go through the documented `out.service` escape hatch.
   #
-  # tiny1 is a 1 OCPU / 1 GB OCI instance that runs at 70%+ CPU steal, so the
-  # point of these is less to save resources than to decide who loses when the
-  # box is contended: gerbil and traefik carry live proxy traffic and get the
-  # highest shares, pangolin (control plane) and crowdsec (log analysis) yield
-  # to them. mem_reservation biases kswapd away from the data path, which is
-  # the top CPU consumer on this host.
+  # Sized for cloudjumper (2 vCPU / 4 GB): the memory limits add up to ~2.9 GB,
+  # leaving ~1 GB for the host. They need headroom above each process's own
+  # memory, because page cache counts too: a container sitting just under its
+  # limit is not OOM-killed, it re-reads its code and database from disk forever.
+  # The cpu shares decide who loses under contention: gerbil and traefik carry
+  # live proxy traffic, pangolin (control plane) and crowdsec (log analysis)
+  # yield to them.
   limits =
     {
       cpus,
@@ -159,33 +160,30 @@ in
     // lib.optionalAttrs (ipv6Subnet != null) { enable_ipv6 = true; };
 
     services = {
-      # Without memswap_limit Docker allows twice mem_limit with swap, and on
-      # 2026-11-19 pangolin sat at 256m RAM + 230m swap, hitting its limit
-      # millions of times but never OOM-killed: the box thrashed (80% iowait)
-      # and the API stalled until clients could no longer register. With no
-      # swap allowed, a leak gets the container killed and restarted instead.
-      # 256m without swap is too little: the server was OOM-killed during
-      # startup every time. 512m is the RAM + swap total it ran on before.
+      # memswap_limit = mem_limit means no swap: on 2026-11-19 pangolin
+      # thrashed in swap until the API stalled. The limit was 512m until
+      # 2026-12-25, when ~468m of process memory left no room for page cache:
+      # pangolin read ~50 MB/s from disk and the API hung without ever being
+      # OOM-killed.
       pangolin.out.service =
         limits {
           cpus = "0.60";
           shares = 512;
-          mem = "512m";
-          reserve = "128m";
+          mem = "1536m";
+          reserve = "512m";
         }
         // {
-          memswap_limit = "512m";
+          memswap_limit = "1536m";
         };
       pangolin.service = {
         image = "docker.io/fosrl/pangolin:ee-1.28.3";
         container_name = "pangolin";
         restart = "always";
-        # Caps V8's heap under the 512m container limit, leaving ~160m for what
-        # lives outside it (code, buffers, source maps; ~80-100m at startup),
-        # so a leak ends in a clean heap-OOM abort and restart rather than a
-        # cgroup kill. Pangolin's live heap is already ~156m right after start
-        # (160 crash-looped on "Reached heap limit"). The image's
-        # `npm run start` runs plain `node`, which reads this.
+        # Caps V8's heap well under the container limit, so a heap leak ends in
+        # a clean heap-OOM abort and restart rather than a stalled API.
+        # Pangolin's live heap is already ~156m right after start (160
+        # crash-looped on "Reached heap limit"). The image's `npm run start`
+        # runs plain `node`, which reads this.
         environment.NODE_OPTIONS = "--max-old-space-size=352";
         volumes = [
           "${config.sops.templates."pangolin-config.yaml".path}:/app/config/config.yaml:ro"
@@ -211,7 +209,7 @@ in
       gerbil.out.service = limits {
         cpus = "0.50";
         shares = 1024;
-        mem = "96m";
+        mem = "128m";
         reserve = "48m";
       };
       gerbil.service = {
@@ -262,8 +260,8 @@ in
       traefik.out.service = limits {
         cpus = "0.75";
         shares = 1024;
-        mem = "192m";
-        reserve = "96m";
+        mem = "512m";
+        reserve = "128m";
       };
       traefik.service = {
         image = "docker.io/traefik:v3.8";
