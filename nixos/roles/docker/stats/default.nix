@@ -39,7 +39,7 @@ in
   virtualisation.arion.projects.monitoring.settings = {
     services = {
       grafana.service = {
-        image = "docker.io/grafana/grafana:13.4.0";
+        image = "docker.io/grafana/grafana:13.4.1";
         container_name = "grafana";
         restart = "unless-stopped";
         volumes = [
@@ -81,7 +81,7 @@ in
       };
 
       cadvisor.service = {
-        image = "ghcr.io/google/cadvisor:v0.61.1";
+        image = "ghcr.io/google/cadvisor:v0.62.0";
         container_name = "cadvisor";
         restart = "unless-stopped";
         privileged = true;

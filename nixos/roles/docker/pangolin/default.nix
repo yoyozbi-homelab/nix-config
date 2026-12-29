@@ -176,7 +176,7 @@ in
           memswap_limit = "1536m";
         };
       pangolin.service = {
-        image = "docker.io/fosrl/pangolin:ee-1.28.3";
+        image = "docker.io/fosrl/pangolin:ee-1.29.1";
         container_name = "pangolin";
         restart = "always";
         # Caps V8's heap well under the container limit, so a heap leak ends in
