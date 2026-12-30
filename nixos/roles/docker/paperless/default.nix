@@ -118,7 +118,7 @@ in
         };
 
         webserver.service = {
-          image = "ghcr.io/paperless-ngx/paperless-ngx:3.6.2";
+          image = "ghcr.io/paperless-ngx/paperless-ngx:3.6.3";
           container_name = "paperless";
           restart = "unless-stopped";
           depends_on = [
